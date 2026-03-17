@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UniNotes Full App</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+
+<div id="login" class="flex items-center justify-center h-screen">
+  <form id="loginForm" class="bg-white p-6 rounded shadow w-80">
+    <h2 class="text-xl font-bold mb-4">Login</h2>
+    <input type="email" id="email" placeholder="Email" class="w-full mb-2 p-2 border" required>
+    <input type="password" id="password" placeholder="Password" class="w-full mb-2 p-2 border" required>
+    <button class="w-full bg-indigo-600 text-white p-2">Login</button>
+  </form>
+</div>
+
+<div id="app" class="hidden p-6">
+  <button id="logout" class="mb-4 bg-red-500 text-white px-3 py-1">Logout</button>
+
+  <input type="file" id="fileInput" multiple class="mb-4">
+
+  <div id="notes" class="grid grid-cols-2 gap-4"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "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",
+  authDomain: "PASTE_DOMAIN",
+  projectId: "PASTE_ID",
+  storageBucket: "PASTE_BUCKET",
+  messagingSenderId: "PASTE",
+  appId: "PASTE"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const storage = getStorage(app);
+const db = getFirestore(app);
+
+const loginDiv = document.getElementById("login");
+const appDiv = document.getElementById("app");
+
+onAuthStateChanged(auth, user => {
+  if(user){
+    loginDiv.classList.add("hidden");
+    appDiv.classList.remove("hidden");
+    loadNotes();
+  } else {
+    loginDiv.classList.remove("hidden");
+    appDiv.classList.add("hidden");
+  }
+});
+
+loginForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  await signInWithEmailAndPassword(auth, email.value, password.value);
+});
+
+logout.addEventListener("click", () => signOut(auth));
+
+fileInput.addEventListener("change", e => {
+  const files = e.target.files;
+
+  for(let file of files){
+    const uniqueName = Date.now() + file.name;
+    const storageRef = ref(storage, "notes/" + uniqueName);
+    const uploadTask = uploadBytesResumable(storageRef, file);
+
+    uploadTask.on("state_changed", null, alert, async () => {
+      const url = await getDownloadURL(uploadTask.snapshot.ref);
+
+      await addDoc(collection(db, "notes"), {
+        name: file.name,
+        url: url
+      });
+
+      loadNotes();
+    });
+  }
+});
+
+async function loadNotes(){
+  const notesDiv = document.getElementById("notes");
+  notesDiv.innerHTML = "";
+
+  const querySnapshot = await getDocs(collection(db, "notes"));
+
+  querySnapshot.forEach(doc => {
+    const data = doc.data();
+
+    notesDiv.innerHTML += `
+      <div class="bg-white p-3 rounded shadow">
+        <p>${data.name}</p>
+        <a href="${data.url}" target="_blank" class="text-blue-600">Open</a>
+      </div>
+    `;
+  });
+}
+
+</script>
+
+</body>
+</html>
